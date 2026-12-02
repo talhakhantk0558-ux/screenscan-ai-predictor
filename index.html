@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ScreenScan AI — Chart Screenshot Predictor</title>
+<style>
+  :root {
+    --bg: #050811;
+    --panel: #0c1322;
+    --panel2: #070c17;
+    --line: #1d293d;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; padding-bottom: 42px; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 15px; padding: 14px; margin-bottom: 12px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+  .badge {
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    background: rgba(34, 211, 238, 0.14); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.35);
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+  label.up-btn, button {
+    display: inline-flex; align-items: center; justify-content: center;
+    border: none; border-radius: 10px; padding: 11px; font-size: 13px;
+    font-weight: 800; color: #fff; cursor: pointer; width: 100%;
+  }
+  label.up-btn:active, button:active { transform: scale(0.98); }
+
+  .up-btn { background: linear-gradient(135deg, #06b6d4, #2563eb); margin-top: 10px; }
+  .btn-scan { background: linear-gradient(135deg, #10b981, #059669); margin-top: 10px; font-size: 14px; }
+  .btn-sub { background: #162033; border: 1px solid #2c3d59; color: #e2e8f0; }
+
+  select {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid #26354d; border-radius: 9px; padding: 9px 10px; font-size: 13px;
+  }
+
+  .preview-box {
+    margin-top: 10px; background: var(--panel2); border: 1px solid #1e2d45;
+    border-radius: 12px; padding: 10px; text-align: center; min-height: 180px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  #shotImg {
+    max-width: 100%; max-height: 290px; border-radius: 10px; display: none;
+  }
+
+  .kpi {
+    background: var(--panel2); border: 1px solid #1b283d;
+    border-radius: 11px; padding: 9px 6px; text-align: center;
+  }
+  .kpi .k { font-size: 10px; color: var(--muted); font-weight: 700; }
+  .kpi .v { font-size: 15px; font-weight: 900; margin-top: 3px; }
+
+  .pred-box {
+    background: var(--panel2); border: 1px solid #2b3c57;
+    border-radius: 13px; padding: 13px; margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="row">
+    <div>
+      <div style="font-size:17px; font-weight:900;">ScreenScan AI <span style="color:#22d3ee; font-size:11px;">VISION PREDICTOR</span></div>
+      <div style="font-size:11px; color:#94a3b8;">Chart screenshot scan karke direction & confidence prediction</div>
+    </div>
+    <span class="badge">IMAGE SCANNER</span>
+  </div>
+
+  <div class="g2" style="margin-top:10px;">
+    <div>
+      <div style="font-size:11px; color:#94a3b8; font-weight:700; margin-bottom:4px;">Trade Expiry / Horizon</div>
+      <select id="expSel">
+        <option value="1 Minute">1 Minute</option>
+        <option value="2 Minutes">2 Minutes</option>
+        <option value="5 Minutes">5 Minutes</option>
+      </select>
+    </div>
+    <div>
+      <div style="font-size:11px; color:#94a3b8; font-weight:700; margin-bottom:4px;">Strategy Mode</div>
+      <select id="stratSel">
+        <option value="momentum">Trend & Momentum</option>
+        <option value="reversal">Exhaustion / Pullback</option>
+      </select>
+    </div>
+  </div>
+
+  <label class="up-btn" for="shotInput">+ Upload Chart Screenshot</label>
+  <input type="file" id="shotInput" accept="image/*" style="display:none;" onchange="handleFile(event)" />
+
+  <div class="preview-box">
+    <div id="emptyHint" style="font-size:12.5px; color:#94a3b8; line-height:1.5;">
+      Yahan chart ka screenshot upload karein ya laptop/phone mein paste karein.
+    </div>
+    <img id="shotImg" alt="Uploaded Chart" />
+  </div>
+
+  <button class="btn-scan" onclick="scanAndPredict()">Scan Screenshot & Give Prediction</button>
+</div>
+
+<div class="panel">
+  <div style="font-size:13px; font-weight:800; color:#22d3ee; margin-bottom:8px;">Visual Pixel & Candle Scan Metrics</div>
+  <div class="g3">
+    <div class="kpi">
+      <div class="k">GREEN PRESSURE</div>
+      <div id="mGreen" class="v mono" style="color:#10b981;">0%</div>
+    </div>
+    <div class="kpi">
+      <div class="k">RED PRESSURE</div>
+      <div id="mRed" class="v mono" style="color:#ef4444;">0%</div>
+    </div>
+    <div class="kpi">
+      <div class="k">RIGHT-SIDE BIAS</div>
+      <div id="mRight" class="v mono" style="color:#38bdf8;">--</div>
+    </div>
+  </div>
+
+  <div id="predBox" class="pred-box">
+    <div class="row">
+      <strong id="predDir" class="mono" style="font-size:17px; color:#fbbf24;">WAIT (NO SIGNAL)</strong>
+      <span id="predConf" class="mono badge">CONFIDENCE: 0%</span>
+    </div>
+    <div id="predText" style="font-size:12.5px; color:#cbd5e1; margin-top:7px; line-height:1.5;">
+      Screenshot scan karne ke baad yahan prediction aur reason show hoga.
+    </div>
+  </div>
+</div>
+
+<canvas id="scanCanvas" style="display:none;"></canvas>
+
+<script>
+  let loadedImg = null;
+
+  function loadImageFromSrc(src) {
+    const img = new Image();
+    img.onload = () => {
+      loadedImg = img;
+      document.getElementById("emptyHint").style.display = "none";
+      const el = document.getElementById("shotImg");
+      el.src = src;
+      el.style.display = "block";
+    };
+    img.src = src;
+  }
+
+  function handleFile(ev) {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => loadImageFromSrc(reader.result);
+    reader.readAsDataURL(file);
+  }
+
+  // Support Ctrl+V / clipboard screenshot paste
+  window.addEventListener("paste", (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith("image/")) {
+        const blob = items[i].getAsFile();
+        if (blob) {
+          const reader = new FileReader();
+          reader.onload = () => loadImageFromSrc(reader.result);
+          reader.readAsDataURL(blob);
+          break;
+        }
+      }
+    }
+  });
+
+  function analyzePixels(img) {
+    const c = document.getElementById("scanCanvas");
+    const w = 160;
+    const h = 100;
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+
+    // Focus mainly on chart plot area (avoid far top/bottom toolbars)
+    const startX = Math.round(w * 0.06);
+    const endX = Math.round(w * 0.88);
+    const startY = Math.round(h * 0.14);
+    const endY = Math.round(h * 0.84);
+
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let greenHits = 0;
+    let redHits = 0;
+    let rightGreen = 0;
+    let rightRed = 0;
+    const midX = Math.round((startX + endX) * 0.65);
+
+    for (let y = startY; y < endY; y++) {
+      for (let x = startX; x < endX; x++) {
+        const idx = (y * w + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+
+        const isGreen = g > r + 24 && g > b + 15 && g > 70;
+        const isRed = r > g + 26 && r > b + 20 && r > 80;
+
+        if (isGreen) {
+          greenHits++;
+          if (x >= midX) rightGreen++;
+        } else if (isRed) {
+          redHits++;
+          if (x >= midX) rightRed++;
+        }
+      }
+    }
+
+    const totalSignalPx = Math.max(1, greenHits + redHits);
+    const greenPct = Math.round((greenHits / totalSignalPx) * 100);
+    const redPct = 100 - greenPct;
+    const rightBias = rightGreen - rightRed;
+
+    return { greenPct, redPct, rightBias, greenHits, redHits };
+  }
+
+  function scanAndPredict() {
+    if (!loadedImg) {
+      return alert("Pehle chart ka screenshot upload karein.");
+    }
+
+    const exp = document.getElementById("expSel").value;
+    const strat = document.getElementById("stratSel").value;
+    const scan = analyzePixels(loadedImg);
+
+    document.getElementById("mGreen").textContent = scan.greenPct + "%";
+    document.getElementById("mRed").textContent = scan.redPct + "%";
+    document.getElementById("mRight").textContent =
+      scan.rightBias > 12 ? "BULLISH" : scan.rightBias < -12 ? "BEARISH" : "MIXED";
+
+    const diff = scan.greenPct - scan.redPct;
+    let prediction = "WAIT (NO TRADE)";
+    let confidence = 45;
+    let explanation = "";
+
+    if (strat === "momentum") {
+      if (diff >= 14 && scan.rightBias >= 0) {
+        prediction = "CALL (UP)";
+        confidence = Math.min(89, 60 + Math.round(diff * 0.9));
+        explanation = `${exp} timeframe ke liye bullish momentum dominant hai (Green ${scan.greenPct}% vs Red ${scan.redPct}%).`;
+      } else if (diff <= -14 && scan.rightBias <= 0) {
+        prediction = "PUT (DOWN)";
+        confidence = Math.min(89, 60 + Math.round(Math.abs(diff) * 0.9));
+        explanation = `${exp} timeframe ke liye bearish pressure dominant hai (Red ${scan.redPct}% vs Green ${scan.greenPct}%).`;
+      } else {
+        prediction = "WAIT (NO TRADE)";
+        confidence = Math.max(30, 52 - Math.abs(diff));
+        explanation = `Chart mein clear edge kam hai (Green ${scan.greenPct}%, Red ${scan.redPct}%). Behtar confirmation ka intezar karein.`;
+      }
+    } else {
+      // Reversal / pullback mode looks for heavy one-sided stretch
+      if (scan.greenPct >= 68 && scan.rightBias < 0) {
+        prediction = "PUT (PULLBACK)";
+        confidence = Math.min(84, 58 + Math.round((scan.greenPct - 60) * 1.1));
+        explanation = `Over-extended green move (${scan.greenPct}%) ke baad recent candles mein cooling/pullback nazar aa raha hai.`;
+      } else if (scan.redPct >= 68 && scan.rightBias > 0) {
+        prediction = "CALL (BOUNCE)";
+        confidence = Math.min(84, 58 + Math.round((scan.redPct - 60) * 1.1));
+        explanation = `Heavy red drop (${scan.redPct}%) ke baad lower zone se bounce/recovery ka sign dikh raha hai.`;
+      } else {
+        prediction = "WAIT (NO TRADE)";
+        confidence = 38;
+        explanation = `Reversal setup abhi complete nahi hai (Green ${scan.greenPct}%, Red ${scan.redPct}%).`;
+      }
+    }
+
+    const dirEl = document.getElementById("predDir");
+    const boxEl = document.getElementById("predBox");
+    dirEl.textContent = prediction;
+
+    if (prediction.startsWith("CALL")) {
+      dirEl.style.color = "#10b981";
+      boxEl.style.borderColor = "rgba(16, 185, 129, 0.5)";
+    } else if (prediction.startsWith("PUT")) {
+      dirEl.style.color = "#ef4444";
+      boxEl.style.borderColor = "rgba(239, 68, 68, 0.5)";
+    } else {
+      dirEl.style.color = "#fbbf24";
+      boxEl.style.borderColor = "#2b3c57";
+    }
+
+    document.getElementById("predConf").textContent = "CONFIDENCE: " + confidence + "%";
+    document.getElementById("predText").textContent = explanation;
+  }
+</script>
+</body>
+  </html>
+  
